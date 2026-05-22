@@ -63,7 +63,7 @@ class RpcClient {
             const { properties: { correlationId }, content } = message;
             const method = this.#__inFlightMethod.search(correlationId);
             if(!method){
-                if((process.env.DEBUG || "").includes('rabbitmq-rpc')){
+                if((process.env.DEBUG || "").includes('methodq')){
                     console.log(`debug: ${correlationId} not found for client ${this.#__identifier}`);
                     return this.amqpChannel.ack(message);
                 }
