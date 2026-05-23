@@ -40,6 +40,7 @@ async function runClient(amqpChannel){
 
     setInterval(async () => {
         const response = await userRpcServiceClient.fetchUsers(1);
+        console.log(response);
     }, 1000)
 }
 

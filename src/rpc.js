@@ -1,5 +1,5 @@
-const RpcServer = require('./rpc-server');
-const RpcClient = require('./rpc-client');
+const ServerFactory = require('./server-factory');
+const ClientFactory = require('./client-factory');
 
-module.exports.RpcClient = RpcClient;
-module.exports.RpcServer = RpcServer;
+module.exports.ClientFactory = ClientFactory;
+module.exports.ServerFactory = ServerFactory;
