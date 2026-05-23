@@ -17,8 +17,9 @@ class RpcClient {
         this.methodResponseQueue = RpcUtils.createClientQueue(this.resource, this.__identifier)
     }
 
-    static create(clazz, amqpChannel, options) {
+    static async create(clazz, amqpChannel, options) {
         const client = new RpcClient(clazz.name, amqpChannel, options)
+        await client.start();
         const enhancedClazz = class { }
         for (const key of Object.getOwnPropertyNames(clazz.prototype)) {
             if (key === 'constructor') {
@@ -106,5 +107,4 @@ class RpcClient {
     }
 }
 
-//TODO experiment better data structures for high concurrency scenarios
 module.exports = RpcClient

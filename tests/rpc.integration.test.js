@@ -1,6 +1,6 @@
 const amqplib = require('amqplib');
 const { GenericContainer } = require('testcontainers');
-const { RpcClient, RpcServer } = require('../src/rpc');
+const { ClientFactory, ServerFactory } = require('../src/rpc');
 
 class ExampleRpcService {
     async greet(name) {
@@ -39,14 +39,13 @@ describe('RPC integration', () => {
     });
 
     it('client calls server and receives response', async () => {
-        const RpcServiceServer = RpcServer.create(ExampleRpcService, channel);
+        const RpcServiceServer = ServerFactory.create(ExampleRpcService, channel);
         const rpcServer = new RpcServiceServer();
         await rpcServer.listen();
 
-        const rpcClient = new RpcClient(ExampleRpcService.name, channel, { timeout: 5000 });
-        await rpcClient.start();
+        const exampleRpc = new (await ClientFactory.create(ExampleRpcService, channel, { timeout: 5000 }));
 
-        const response = await rpcClient.call('greet', 'MethodQ');
+        const response = await exampleRpc.greet('MethodQ');
         expect(response).toEqual({ message: 'Hello MethodQ' });
     });
 });
