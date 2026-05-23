@@ -1,53 +1,76 @@
 # MethodQ
 
-MethodQ is a lightweight RPC framework for AMQP brokers like RabbitMQ and LavinMQ, designed to let you treat distributed services as plain JavaScript classes.
-It wraps method invocation, response correlation, and error handling so you can focus on defining your domain logic. Core features already in place include response timeouts, easy client/server scaffolding, and convenience utilities to keep message handling predictable.
+MethodQ is a lightweight RPC framework for AMQP brokers such as RabbitMQ or LavinMQ that lets you treat distributed services as plain JavaScript classes. It centralizes exchange/queue management, response correlation, timeout handling, and serialization so you can focus on business logic.
 
 ## Highlights
-- **Class-first RPC** – Define services with simple JavaScript classes. MethodQ auto-generates RPC bindings for you.
-- **Timeouts and circuit awareness** – Calls can auto-expire after a configurable timeout to keep clients responsive.
-- **Minimal plumbing** – MethodQ handles exchanges, queues, and response queues with sensible defaults, letting you focus on business rules.
+- **Class-first RPC** – Declare services as JavaScript classes. MethodQ generates the client/server bindings automatically.
+- **Configurable timeouts** – Every RPC call can expire after a configurable timeout to avoid stalled consumers.
+- **Transparent routing** – Exchanges, queues, bindings, and correlation identifiers are managed for you with sensible defaults.
+- **AMQP-neutral core** – Works with any channel <code>amqplib</code> exposes, including RabbitMQ and LavinMQ.
 
-## Getting started
-The `examples` folder demonstrates how to wire MethodQ into your service stack.
+## Installation
+```bash
+npm install
+```
 
-### Service
+## Quick start
+### Define a service
 ```javascript
 class UserService {
-    constructor(repository){
-        this.repository = repository;
-    }
+  constructor(repository) {
+    this.repository = repository;
+  }
 
-    async listUsers(queryParameters){
-        return this.repository.list(queryParameters);
-    }
+  async listUsers(query) {
+    return this.repository.list(query);
+  }
 }
 ```
 
-### Client
+### Start the server
 ```javascript
-const { RpcClient } = require('./rpc');
-const { UserService } = require('./src/services/user-service');
-const UserServiceRpcClient = RpcClient.create(UserService, amqpChannel, { timeout: 3000 });
-const userServiceRpc = new UserServiceRpcClient(repository);
+const amqp = require('amqplib');
+const { ServerFactory } = require('./src/rpc');
+const repository = require('./src/repository/user-repository');
 
-const users = await userServiceRpc.listUsers({ name: { $eq: 'Lucas' } });
+const channel = await amqp.connect('amqp://guest:guest@localhost:5672').then(conn => conn.createChannel());
+const UserServiceServer = ServerFactory.create(UserService, channel);
+const serverInstance = new UserServiceServer(repository);
+await serverInstance.listen();
 ```
 
-### Server
+### Call from the client
 ```javascript
-const { RpcServer } = require('./rpc');
-const { UserService } = require('./src/services/user-service');
-const repository = require('./src/repository/user-repository');
-const UserServiceRpcServer = RpcServer.create(UserService, amqpChannel);
-const userServiceRpcServer = new UserServiceRpcServer(repository);
+const { ClientFactory } = require('./src/rpc');
+const UserService = require('./src/services/user-service'); // same interface as server
 
-userServiceRpcServer.listen();
+const channel = await amqp.connect('amqp://guest:guest@localhost:5672').then(conn => conn.createChannel());
+const UserServiceClientClass = await ClientFactory.create(UserService, channel, { timeout: 3000 });
+const userServiceClient = new UserServiceClientClass(repository);
+
+const users = await userServiceClient.listUsers({ name: { $eq: 'Lucas' } });
+```
+
+## API overview
+### `ClientFactory.create(ServiceClass, channel, options)`
+- `ServiceClass` – JavaScript class that exposes the RPC methods.
+- `channel` – `amqplib` channel that will publish requests and consume replies.
+- `options.timeout` *(optional)* – Timeout in milliseconds for each RPC call (default: 30 seconds).
+
+The factory returns an enhanced constructor that proxies method calls to the remote server.
+
+### `ServerFactory.create(ServiceClass, channel)`
+Returns an enhanced constructor with a `listen()` method that binds service methods to AMQP queues, handles incoming requests, respects RPC expiration metadata, and replies to the `replyTo` queue.
+
+## Testing
+A live integration test runs against a LavinMQ container to validate the client/server flow:
+```bash
+npm test
 ```
 
 ## Roadmap
-- [ ] Build a fluent factory API to customize exchanges, queues, bindings, and identifiers without touching internal implementation details.
-- [ ] Complete the RPC server implementation so it mirrors the client factory experience.
-- [ ] Introduce client-side resilience policies (timeouts, retries, and circuit breakers) that can be configured globally or per method.
-- [ ] Add OpenTelemetry-compliant observability hooks to emit tracing metadata and metrics for each RPC call.
-- [ ] Offer optional TypeScript bindings and type generation for service interfaces.
+- [ ] Fluent factory API for customizing exchanges, queue names, and bindings without touching internal classes.
+- [ ] Mirror the client factory experience for the server implementation.
+- [ ] Add client-side resilience policies (timeouts, retries, circuit breakers) configurable per method.
+- [ ] Introduce OpenTelemetry-compatible hooks for tracing and metrics on each RPC call.
+- [ ] Offer optional TypeScript bindings and interface generation tools.
